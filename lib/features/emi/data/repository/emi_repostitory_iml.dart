@@ -34,13 +34,11 @@ class EmiRepostitoryIml implements LoanRepository {
   }
 
   @override
-  Future<Either<Failure, void>> addInstallment(
-    InstallmentEntity installment,
-  ) async {
+  Future<Either<Failure, void>> setPaid(
+      {required String installmentId, required bool isPaid}) async {
     try {
-      final model = installment.toModel();
-
-      await localDataSource.insertInstallment(model);
+      await localDataSource.setPaid(
+          installmentId: installmentId, isPaid: isPaid);
 
       return const Right(null);
     } catch (e) {
@@ -75,6 +73,7 @@ class EmiRepostitoryIml implements LoanRepository {
       {required String loanId}) async {
     try {
       final instalment = await localDataSource.getInstallment(loanId: loanId);
+      
       return Right(instalment.map((item) => item.toEntity()).toList());
     } catch (e) {
       return Left(CacheFailure(message: e.toString()));

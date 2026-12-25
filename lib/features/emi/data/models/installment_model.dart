@@ -22,7 +22,7 @@ class InstallmentModel {
       installmentNumber: map['installment_number'] as int,
       dueDate: map['due_date'] as String,
       isPaid: (map['is_paid'] as int) == 1,
-      paidDate: map['paid_date'] as String,
+      paidDate: map['paid_date'] as String?,
     );
   }
 

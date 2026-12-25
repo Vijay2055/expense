@@ -15,9 +15,11 @@ class GetInstallmentUsecase {
     required double principal,
     required double annualInterestRate,
     required int tenureMonths,
+    required DateTime startDate
   }) async {
     final calculations = calculator.calculateSchedule(
       principal: principal,
+      startDate: startDate,
       annualInterestRate: annualInterestRate,
       tenureMonths: tenureMonths,
     );
@@ -28,6 +30,7 @@ class GetInstallmentUsecase {
 
     return installmentsResult.fold(
       ifLeft: (failure) {
+       
         return Left(failure);
       },
       ifRight: (installments) {

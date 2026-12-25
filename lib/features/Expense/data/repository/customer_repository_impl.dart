@@ -1,5 +1,3 @@
-
-
 import 'package:dart_either/src/dart_either.dart';
 import 'package:expense_app/core/error/failures.dart';
 import 'package:expense_app/core/providers/sync_provider.dart';
@@ -61,9 +59,13 @@ class CustomerRepositoryImpl implements CustomerRepository {
   }
 
   @override
-  Future<Either<Failure, void>> deleteCustomer(int id) {
-    // TODO: implement deleteCustomer
-    throw UnimplementedError();
+  Future<Either<Failure, void>> deleteCustomer(List<String> ids) async {
+    try {
+      await localDataSource.deleteCustomer(ids);
+      return Right(null);
+    } catch (e) {
+      return Left(LocalDatabaseFailure(message: e.toString()));
+    }
   }
 
   @override
@@ -73,9 +75,11 @@ class CustomerRepositoryImpl implements CustomerRepository {
   }
 
   @override
-  Future<Either<Failure, List<CustomerSummaryEntity>>> getCustomers(String? name,DateTime? date) async {
+  Future<Either<Failure, List<CustomerSummaryEntity>>> getCustomers(
+      String? name, DateTime? date) async {
     try {
-      final result = await localDataSource.getCustomer(name,date?.toIso8601String());
+      final result =
+          await localDataSource.getCustomer(name, date?.toIso8601String());
 
       return Right(result.map((item) => item.toEntity()).toList());
     } on DatabaseException catch (e) {
@@ -86,9 +90,13 @@ class CustomerRepositoryImpl implements CustomerRepository {
   }
 
   @override
-  Future<Either<Failure, void>> updateCustomer(CustomerEntity customer) {
-    // TODO: implement updateCustomer
-    throw UnimplementedError();
+  Future<Either<Failure, void>> updateCustomer(CustomerEntity customer) async {
+    try {
+      await localDataSource.updateCustomer(customer.toModel());
+      return Right(null);
+    } catch (e) {
+      return Left(LocalDatabaseFailure(message: e.toString()));
+    }
   }
 
   @override
@@ -114,6 +122,26 @@ class CustomerRepositoryImpl implements CustomerRepository {
       return Right(result.map((item) => item.toEntity()).toList());
     } on DatabaseException catch (e) {
       return Left(LocalDatabaseFailure(message: e.toString()));
+    } catch (e) {
+      return Left(LocalDatabaseFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> deleteExpense(String id) async {
+    try {
+      await localDataSource.deleteExpense(id);
+      return Right(null);
+    } catch (e) {
+      return Left(LocalDatabaseFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> updateExpensee(ExpenseEntity expense) async {
+    try {
+      await localDataSource.updateExpensee(expense.toModel());
+      return Right(null);
     } catch (e) {
       return Left(LocalDatabaseFailure(message: e.toString()));
     }

@@ -1,5 +1,7 @@
+import 'package:expense_app/features/emi/data/repository/emi_repostitory_iml.dart';
 import 'package:expense_app/features/emi/domain/entity/current_month_emi_entity.dart';
 import 'package:expense_app/features/emi/presentation/applications/providers/intallment_notifier.dart';
+import 'package:expense_app/features/emi/presentation/widgets/emi_pdf_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,55 +23,81 @@ class _InstallmentScreenState extends ConsumerState<InstallmentScreen> {
   @override
   void initState() {
     super.initState();
+    Future.microtask(_load);
+  }
 
-    Future.microtask(() {
-      ref.read(installmentProvider.notifier).loadInstallment(
-            loandId: widget.loan.loanId,
-            annualIntr: widget.loan.interestRate,
-            principal: widget.loan.principal,
-            tenureMonth: widget.loan.tenureMonths,
-          );
-    });
+  void _load() {
+    if (!mounted) return;
+    ref.read(installmentProvider.notifier).loadInstallment(
+        loandId: widget.loan.loanId,
+        annualIntr: widget.loan.interestRate,
+        principal: widget.loan.principal,
+        tenureMonth: widget.loan.tenureMonths,
+        startDate: widget.loan.startDate);
+  }
+
+  Future<void> _pay(InstallmentResultEntity installment) async {
+    final result = await ref.read(emiRepositoryProvider).setPaid(
+          // same id format that insertLoan creates
+          installmentId:
+              '${widget.loan.loanId}_${installment.installmentNumber}',
+          isPaid: true,
+        );
+    if (!mounted) return;
+
+    result.fold(
+      ifLeft: (failure) => ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failure.message))),
+      ifRight: (_) => _load(),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(installmentProvider);
-
-    final installments = state.data;
+    final installments = ref.watch(installmentProvider).data;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('EMI Schedule'),
+        actions: [
+          EmiPdfButton(loan: widget.loan, installments: installments),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: _buildContent(
-                context,
-                installments,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildLoanDetail(),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.all(12),
+                child: installments.isEmpty
+                    ? _buildEmptyState(context)
+                    : _buildTable(context, installments),
               ),
-            ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildContent(
-    BuildContext context,
-    List<InstallmentResultEntity> installments,
-  ) {
-    if (installments.isEmpty) {
-      return _buildEmptyState(context);
-    }
-
-    return _buildTable(
-      context,
-      installments,
+  Widget _buildLoanDetail() {
+    return Card(
+      margin: const EdgeInsets.all(12),
+      child: ListTile(
+        leading: const Icon(Icons.account_balance_rounded),
+        title: Text(
+          widget.loan.bankName,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          'Principal: ${_formatMoney(widget.loan.principal)}\n'
+          'Interest rate: ${widget.loan.interestRate}% per year\n'
+          'Time: ${widget.loan.tenureMonths} months',
+        ),
+      ),
     );
   }
 
@@ -82,148 +110,88 @@ class _InstallmentScreenState extends ConsumerState<InstallmentScreen> {
 
     return DataTable(
       showCheckboxColumn: false,
-
-      // Keeps the table compact on mobile.
       columnSpacing: 24,
       horizontalMargin: 16,
-
       headingRowHeight: 48,
       dataRowMinHeight: 58,
       dataRowMaxHeight: 64,
-
       headingRowColor: WidgetStatePropertyAll(
         colorScheme.surfaceContainerHighest,
       ),
-
       headingTextStyle: theme.textTheme.labelMedium?.copyWith(
         fontWeight: FontWeight.w700,
         color: colorScheme.onSurface,
       ),
-
       dataTextStyle: theme.textTheme.bodyMedium?.copyWith(
         color: colorScheme.onSurface,
       ),
-
       columns: const [
-        DataColumn(
-          label: Text('#'),
-        ),
-        DataColumn(
-          label: Text('Due Date'),
-        ),
-        DataColumn(
-          numeric: true,
-          label: Text('EMI'),
-        ),
-        DataColumn(
-          numeric: true,
-          label: Text('Principal'),
-        ),
-        DataColumn(
-          numeric: true,
-          label: Text('Interest'),
-        ),
-        DataColumn(
-          numeric: true,
-          label: Text('Balance'),
-        ),
-        DataColumn(
-          label: Text('Status'),
-        ),
-        DataColumn(
-          label: Text('Action'),
-        ),
+        DataColumn(label: Text('#')),
+        DataColumn(label: Text('Due Date')),
+        DataColumn(numeric: true, label: Text('EMI')),
+        DataColumn(numeric: true, label: Text('Principal')),
+        DataColumn(numeric: true, label: Text('Interest')),
+        DataColumn(numeric: true, label: Text('Balance')),
+        DataColumn(label: Text('Status')),
+        DataColumn(label: Text('Action')),
       ],
-
-      rows: installments.map(
-        (installment) {
-          return DataRow(
+      rows: [
+        for (final item in installments)
+          DataRow(
             cells: [
-              DataCell(
-                Text(
-                  installment.installmentNumber.toString(),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              DataCell(
-                Text(
-                  _formatDate(
-                    installment.dueDate,
-                  ),
-                ),
-              ),
-              DataCell(
-                Text(
-                  _formatMoney(
-                    installment.emi,
-                  ),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              DataCell(
-                Text(
-                  _formatMoney(
-                    installment.principalAmount,
-                  ),
-                ),
-              ),
-              DataCell(
-                Text(
-                  _formatMoney(
-                    installment.interestAmount,
-                  ),
-                ),
-              ),
-              DataCell(
-                Text(
-                  _formatMoney(
-                    installment.remainingAmount,
-                  ),
-                ),
-              ),
-              DataCell(
-                _buildStatus(
-                  context,
-                  installment.isPaid,
-                ),
-              ),
-              DataCell(
-                _buildAction(
-                  context,
-                  installment,
-                ),
-              ),
+              DataCell(Text('${item.installmentNumber}')),
+              DataCell(Text(_formatDate(item.dueDate))),
+              DataCell(Text(_formatMoney(item.emi))),
+              DataCell(Text(_formatMoney(item.principalAmount))),
+              DataCell(Text(_formatMoney(item.interestAmount))),
+              DataCell(Text(_formatMoney(item.remainingAmount))),
+              DataCell(_buildStatus(context, item.isPaid)),
+              DataCell(_buildAction(context, item)),
             ],
-          );
-        },
-      ).toList(),
+          ),
+        _totalRow(installments),
+      ],
     );
   }
 
-  Widget _buildStatus(
-    BuildContext context,
-    bool isPaid,
-  ) {
-    final colorScheme = Theme.of(context).colorScheme;
+  DataRow _totalRow(List<InstallmentResultEntity> items) {
+    var emi = 0.0, principal = 0.0, interest = 0.0;
+    for (final item in items) {
+      emi += item.emi;
+      principal += item.principalAmount;
+      interest += item.interestAmount;
+    }
 
-    final backgroundColor = isPaid
+    DataCell bold(String text) => DataCell(
+          Text(text, style: const TextStyle(fontWeight: FontWeight.bold)),
+        );
+
+    return DataRow(
+      cells: [
+        bold(''),
+        bold('Total'),
+        bold(_formatMoney(emi)),
+        bold(_formatMoney(principal)),
+        bold(_formatMoney(interest)),
+        bold(''),
+        bold(''),
+        bold(''),
+      ],
+    );
+  }
+
+  Widget _buildStatus(BuildContext context, bool isPaid) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final background = isPaid
         ? colorScheme.primaryContainer
         : colorScheme.surfaceContainerHighest;
-
-    final foregroundColor =
+    final foreground =
         isPaid ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant;
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: background,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -232,13 +200,13 @@ class _InstallmentScreenState extends ConsumerState<InstallmentScreen> {
           Icon(
             isPaid ? Icons.check_circle_outline : Icons.schedule_outlined,
             size: 14,
-            color: foregroundColor,
+            color: foreground,
           ),
           const SizedBox(width: 5),
           Text(
             isPaid ? 'Paid' : 'Pending',
             style: TextStyle(
-              color: foregroundColor,
+              color: foreground,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -263,51 +231,31 @@ class _InstallmentScreenState extends ConsumerState<InstallmentScreen> {
     return FilledButton(
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 36),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         visualDensity: VisualDensity.compact,
       ),
-      onPressed: () {
-        _showPaymentDialog(
-          context,
-          installment,
-        );
-      },
+      // no due date means no saved row to update
+      onPressed: installment.dueDate == null
+          ? null
+          : () => _showPaymentDialog(context, installment),
       child: const Text('Pay'),
     );
   }
 
-  Widget _buildEmptyState(
-    BuildContext context,
-  ) {
-    final colorScheme = Theme.of(context).colorScheme;
+  Widget _buildEmptyState(BuildContext context) {
+    final theme = Theme.of(context);
 
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 56,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'No installments found',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Your EMI schedule will appear here.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.receipt_long_outlined,
+          size: 56,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(height: 12),
+        Text('No installments found', style: theme.textTheme.titleMedium),
+      ],
     );
   }
 
@@ -319,42 +267,22 @@ class _InstallmentScreenState extends ConsumerState<InstallmentScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
-            'Confirm Payment',
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Installment #${installment.installmentNumber}',
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'EMI: ${_formatMoney(installment.emi)}',
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Due Date: ${_formatDate(installment.dueDate)}',
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Do you want to mark this installment as paid?',
-              ),
-            ],
+          title: const Text('Confirm Payment'),
+          content: Text(
+            'Installment #${installment.installmentNumber}\n'
+            'EMI: ${_formatMoney(installment.emi)}\n'
+            'Due Date: ${_formatDate(installment.dueDate)}\n\n'
+            'Do you want to mark this installment as paid?',
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
-
-                // Your existing payment logic here.
+                _pay(installment);
               },
               child: const Text('Confirm'),
             ),
@@ -365,18 +293,12 @@ class _InstallmentScreenState extends ConsumerState<InstallmentScreen> {
   }
 
   String _formatMoney(double? value) {
-    if (value == null) {
-      return '-';
-    }
-
+    if (value == null) return '-';
     return '₹${value.toStringAsFixed(2)}';
   }
 
   String _formatDate(DateTime? date) {
-    if (date == null) {
-      return '-';
-    }
-
+    if (date == null) return '-';
     return '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/'
         '${date.year}';

@@ -1,6 +1,5 @@
 import 'package:dart_either/dart_either.dart';
 import 'package:expense_app/core/error/failures.dart';
-import 'package:expense_app/features/emi/domain/entity/installment_entity.dart';
 import 'package:expense_app/features/emi/domain/repository/emi_repository.dart/emi_repository.dart';
 
 class AddInstallmentUsecase {
@@ -8,7 +7,8 @@ class AddInstallmentUsecase {
 
   AddInstallmentUsecase(this.repository);
 
-  Future<Either<Failure, void>> call(InstallmentEntity installment) {
-    return repository.addInstallment(installment);
+  Future<Either<Failure, void>> call(
+      {required String installmentId, required bool isPaid}) {
+    return repository.setPaid(installmentId: installmentId, isPaid: isPaid);
   }
 }

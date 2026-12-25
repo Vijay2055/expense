@@ -7,7 +7,7 @@ import 'package:expense_app/features/emi/domain/entity/loan_enity.dart';
 abstract class LoanRepository {
   Future<Either<Failure, List<CurrentMonthEmiEntity>>> getCurrentMonthLoans();
   Future<Either<Failure, void>> addLoan(LoanEntity loan);
-  Future<Either<Failure, void>> addInstallment(InstallmentEntity installment);
+  Future<Either<Failure,void>> setPaid({required String installmentId, required bool isPaid});
   Future<Either<Failure, List<InstallmentEntity>>> getInstallment({
     required String loanId,
    

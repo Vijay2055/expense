@@ -1,7 +1,10 @@
 import 'package:expense_app/core/constants/app_constants.dart';
 import 'package:expense_app/core/layout/main_scaffold.dart';
 import 'package:expense_app/core/layout/spalsh_screen.dart';
+import 'package:expense_app/features/Expense/domain/enitty/customer_entity.dart';
+import 'package:expense_app/features/Expense/domain/enitty/expense_entity.dart';
 import 'package:expense_app/features/Expense/presentation/screens/add_customer_screen.dart';
+import 'package:expense_app/features/Expense/presentation/screens/add_expense_screen.dart';
 import 'package:expense_app/features/Expense/presentation/screens/customer_expnse_screen.dart';
 import 'package:expense_app/features/Expense/presentation/screens/customer_screen.dart';
 
@@ -15,7 +18,6 @@ import 'package:expense_app/features/emi/presentation/screens/installment_screen
 import 'package:expense_app/features/settings/presentation/screens/setting_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:path/path.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authStateChangeProvider);
@@ -100,12 +102,25 @@ final routerProvider = Provider<GoRouter>((ref) {
                 },
               ),
             ]),
+        GoRoute(
+          path: AppConstants.addCustomer,
+          builder: (context, state) =>
+              AddCustomerScreen(customer: state.extra as CustomerEntity?),
+        ),
 
         GoRoute(
-            path: AppConstants.addCustomer,
-            builder: (context, state) {
-              return AddCustomerScreen();
-            }),
+          path: '/add-expense/:customerId',
+          builder: (context, state) {
+            final customerId = state.pathParameters['customerId']!;
+
+            final expenseEntity = state.extra as ExpenseEntity?;
+
+            return AddExpenseScreen(
+              customerId: customerId,
+              expenseEntity: expenseEntity,
+            );
+          },
+        ),
 
         GoRoute(
             path: AppConstants.customerDetail,

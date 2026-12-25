@@ -29,21 +29,46 @@ class CustomerNotifier extends Notifier<CustomerState> {
 
   Future<void> searchCustomer(String value) async {
     _searchName = value.trim().isEmpty ? null : value.trim();
+    state = state.copyWith(selectedIds: {});
 
     await loadCustomers();
   }
 
-  Future<void> filterByDate(DateTime? date) async {
-    _searchDate = date;
-
-    await loadCustomers();
+  void toggleSelection(String id) {
+    final ids = {...state.selectedIds};
+    if (!ids.remove(id)) ids.add(id);
+    state = state.copyWith(selectedIds: ids);
   }
 
-  Future<void> clearDateFilter() async {
-    _searchDate = null;
-    _searchName = null;
+  void clearSelection() {
+    state = state.copyWith(selectedIds: {});
+  }
 
-    await loadCustomers();
+  void selectAll() {
+    state = state.copyWith(
+      selectedIds: state.customers.map((c) => c.id).toSet(),
+    );
+  }
+
+  Future<bool> deleteSelected() async {
+    final ids = state.selectedIds.toList();
+    if (ids.isEmpty) return true;
+
+    final result = await ref.read(deleteCustomerUseCaseProvider)(ids);
+
+    final success = result.fold(
+      ifLeft: (failure) {
+        state = state.copyWith(message: failure.message);
+        return false;
+      },
+      ifRight: (_) => true,
+    );
+
+    if (success) {
+      state = state.copyWith(selectedIds: {});
+      await loadCustomers();
+    }
+    return success;
   }
 }
 

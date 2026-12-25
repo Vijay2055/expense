@@ -1,4 +1,7 @@
+import 'package:dart_either/dart_either.dart';
+import 'package:expense_app/core/error/failures.dart';
 import 'package:expense_app/core/widgets/app_text_fiield.dart';
+import 'package:expense_app/features/Expense/domain/enitty/expense_entity.dart';
 import 'package:expense_app/features/Expense/domain/enitty/expense_type_entity.dart';
 import 'package:expense_app/features/Expense/presentation/providers/customer_notifier.dart';
 import 'package:expense_app/features/Expense/presentation/providers/expense_notifier.dart';
@@ -10,19 +13,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 final todayDate = DateTime.now();
 
 class AddExpenseScreen extends ConsumerStatefulWidget {
-  const AddExpenseScreen({super.key, required this.customerId});
+  const AddExpenseScreen(
+      {super.key, required this.customerId, this.expenseEntity});
   final String customerId;
+  final ExpenseEntity? expenseEntity;
 
   @override
   ConsumerState<AddExpenseScreen> createState() => _AddExpenseScreenState();
 }
 
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
-  final _amount = TextEditingController();
-  final _note = TextEditingController();
+  late final TextEditingController _amount;
+  late final TextEditingController _note;
   final _formKey = GlobalKey<FormState>();
   ExpenseTypeEntity expenseType = ExpenseTypeEntity.give;
   DateTime selectedDate = todayDate;
+
+  bool get _isEditing => widget.expenseEntity != null;
 
   Future<void> _selectDate() async {
     final DateTime? pickedDate = await showDatePicker(
@@ -39,6 +46,17 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 
   @override
+  void initState() {
+    final expense = widget.expenseEntity;
+    _amount = TextEditingController(text: expense?.amount.toString() ?? "");
+    _note = TextEditingController(text: expense?.note ?? "");
+    selectedDate = expense?.date ?? todayDate;
+    expenseType = expense?.type ?? ExpenseTypeEntity.give;
+    // TODO: implement initState
+    super.initState();
+  }
+
+  @override
   void dispose() {
     // TODO: implement dispose
     super.dispose();
@@ -50,7 +68,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("Add Expense"),
+        title: Text(_isEditing ? "Update Expense" : "Add Expense"),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -160,13 +178,26 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         final amount = double.tryParse(_amount.text.trim());
                         final notes = _note.text.trim();
 
-                        final result =
-                            await ref.read(addExpenseUsecaseProvider)(
-                                amount: amount ?? 0,
-                                customerId: widget.customerId,
-                                date: selectedDate,
-                                note: notes,
-                                type: expenseType);
+                        final Either<Failure, void> result;
+
+                        if (_isEditing) {
+                          result = await ref.read(updateExpenseUsecaseProvider)(
+                              ExpenseEntity(
+                                  customerId: widget.expenseEntity!.customerId,
+                                  id: widget.expenseEntity!.id,
+                                  type: expenseType,
+                                  amount: amount ?? 0,
+                                  note: notes,
+                                  date: selectedDate));
+                        } else {
+                          result = await ref.read(addExpenseUsecaseProvider)(
+                              amount: amount ?? 0,
+                              customerId: widget.customerId,
+                              date: selectedDate,
+                              note: notes,
+                              type: expenseType);
+                        }
+
                         result.fold(ifLeft: (failure) {
                           ScaffoldMessenger.of(context).clearSnackBars();
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -179,8 +210,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           Navigator.of(context).pop();
                         });
                       },
-                      icon: Icon(Icons.add),
-                      label: Text("Add"),
+                      icon: Icon(_isEditing ? Icons.update : Icons.add),
+                      label: Text(_isEditing ? "Update" : "Add"),
                     ),
                   ),
                 )

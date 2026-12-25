@@ -1,139 +1,61 @@
-// import 'dart:math';
-
-// import 'package:expense_app/features/emi/domain/entity/emi_calcuation_entity.dart';
-// import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-// class EmiCalculator {
-//   List<EmiCalculationEntity> calculateSchedule({
-//     required double principal,
-//     required double annualInterestRate,
-//     required int tenureMonths,
-//   }) {
-//     final monthlyRate = annualInterestRate / 12 / 100;
-
-//     final emi = monthlyRate == 0
-//         ? principal / tenureMonths
-//         : principal *
-//             monthlyRate *
-//             pow(1 + monthlyRate, tenureMonths) /
-//             (pow(1 + monthlyRate, tenureMonths) - 1);
-
-//     var balance = principal;
-
-//     final schedule = <EmiCalculationEntity>[];
-
-//     for (int i = 1; i <= tenureMonths; i++) {
-//       final interest = balance * monthlyRate;
-//       final principalPaid = emi - interest;
-
-//       balance -= principalPaid;
-
-//       if (balance < 0) {
-//         balance = 0;
-//       }
-
-//       schedule.add(
-//         EmiCalculationEntity(
-//           installmentNumber: i,
-//           emi: emi,
-//           principalAmount: principalPaid,
-//           interestAmount: interest,
-//           remainingBalance: balance,
-//         ),
-//       );
-//     }
-
-//     return schedule;
-//   }
-// }
-
-// final emiCalculationProvider = Provider((ref) {
-//   return EmiCalculator();
-// });
-
-import 'dart:math';
-
 import 'package:expense_app/features/emi/domain/entity/emi_calcuation_entity.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class EmiCalculator {
-  double _roundToPaise(double amount) {
-    return (amount * 100).roundToDouble() / 100;
-  }
+/// Adds months, keeping 31 Jan + 1 month inside February.
+DateTime addMonths(DateTime date, int months) {
+  final lastDay = DateTime(date.year, date.month + months + 1, 0).day;
+  final day = date.day > lastDay ? lastDay : date.day;
+  return DateTime(date.year, date.month + months, day);
+}
 
+int _daysBetween(DateTime from, DateTime to) =>
+    DateTime.utc(to.year, to.month, to.day)
+        .difference(DateTime.utc(from.year, from.month, from.day))
+        .inDays;
+
+class EmiCalculator {
   List<EmiCalculationEntity> calculateSchedule({
     required double principal,
     required double annualInterestRate,
     required int tenureMonths,
+    required DateTime startDate,
   }) {
-    // Validate inputs.
-    if (!principal.isFinite || principal <= 0) {
-      throw ArgumentError('Principal must be greater than zero.');
+    if (principal <= 0 || annualInterestRate < 0 || tenureMonths <= 0) {
+      throw ArgumentError('Invalid loan details.');
     }
 
-    if (!annualInterestRate.isFinite || annualInterestRate < 0) {
-      throw ArgumentError(
-        'Annual interest rate cannot be negative.',
-      );
-    }
+    // same principal every month, in whole rupees
+    final monthlyPrincipal = (principal / tenureMonths).round().toDouble();
 
-    if (tenureMonths <= 0) {
-      throw ArgumentError('Tenure must be greater than zero.');
-    }
-
-    final monthlyRate = annualInterestRate / 12 / 100;
-
-    // Calculate the theoretical EMI.
-    final double rawEmi;
-
-    if (monthlyRate == 0) {
-      rawEmi = principal / tenureMonths;
-    } else {
-      final factor = pow(1 + monthlyRate, tenureMonths);
-
-      rawEmi = principal * monthlyRate * factor / (factor - 1);
-    }
-
-    // Round the regular EMI to the nearest paise.
-    final regularEmi = _roundToPaise(rawEmi);
-
-    var balance = _roundToPaise(principal);
-
+    var balance = principal;
+    var previousDate = startDate;
     final schedule = <EmiCalculationEntity>[];
 
-    for (int i = 1; i <= tenureMonths; i++) {
-      // Interest on the outstanding principal.
-      final interest = _roundToPaise(balance * monthlyRate);
+    for (var i = 1; i <= tenureMonths; i++) {
+      final dueDate = addMonths(startDate, i);
+      final days = _daysBetween(previousDate, dueDate);
 
-      // Total amount due for this installment.
-      final totalDue = _roundToPaise(balance + interest);
+      // interest on the remaining balance for the actual days
+      final interest =
+          (balance * annualInterestRate * days / 36500).round().toDouble();
 
-      // Adjust the last installment to clear the loan.
-      final installmentEmi =
-          (i == tenureMonths || regularEmi >= totalDue) ? totalDue : regularEmi;
+      // the last month clears what is left
+      final principalPaid = i == tenureMonths || monthlyPrincipal > balance
+          ? balance
+          : monthlyPrincipal;
 
-      // Principal repaid in this installment.
-      final principalPaid = _roundToPaise(
-        installmentEmi - interest,
-      );
-
-      // Outstanding balance after payment.
-      balance = _roundToPaise(balance - principalPaid);
-
-      // Eliminate floating-point residuals.
-      if (balance.abs() < 0.01) {
-        balance = 0;
-      }
+      balance -= principalPaid;
 
       schedule.add(
         EmiCalculationEntity(
           installmentNumber: i,
-          emi: installmentEmi,
+          emi: principalPaid + interest,
           principalAmount: principalPaid,
           interestAmount: interest,
           remainingBalance: balance,
         ),
       );
+      previousDate = dueDate;
     }
 
     return schedule;

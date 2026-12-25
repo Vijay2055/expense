@@ -16,9 +16,11 @@ abstract class CustomerLocalDataSource {
 
   Future<void> updateCustomer(CustomerModel customer);
 
-  Future<void> deleteCustomer(String id);
+  Future<void> deleteCustomer(List<String> ids);
 
   Future<void> addExpense(ExpenseModel expense);
+  Future<void> deleteExpense(String id);
+  Future<void> updateExpensee(ExpenseModel expense);
   Future<List<ExpenseModel>> getExpenseByCustomerId(
       {required String customerId});
 }
@@ -33,9 +35,17 @@ class CustomerLocalDatasourceImpl implements CustomerLocalDataSource {
   }
 
   @override
-  Future<void> deleteCustomer(String id) {
-    // TODO: implement deleteCustomer
-    throw UnimplementedError();
+  Future<void> deleteCustomer(List<String> ids) async {
+    if (ids.isEmpty) return;
+
+    final db = await databaseHelper.database;
+    final placeholders = List.filled(ids.length, '?').join(',');
+
+    await db.delete(
+      'customer',
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
   }
 
   @override
@@ -45,9 +55,10 @@ class CustomerLocalDatasourceImpl implements CustomerLocalDataSource {
   }
 
   @override
-  Future<void> updateCustomer(CustomerModel customer) {
-    // TODO: implement updateCustomer
-    throw UnimplementedError();
+  Future<void> updateCustomer(CustomerModel customer) async {
+    final db = await databaseHelper.database;
+    await db.update('customer', customer.toJson(),
+        where: 'id=?', whereArgs: [customer.id]);
   }
 
   @override
@@ -157,6 +168,19 @@ class CustomerLocalDatasourceImpl implements CustomerLocalDataSource {
         where: 'customerId=?', whereArgs: [customerId], orderBy: 'date DESC');
 
     return rows.map((item) => ExpenseModel.fromMap(item)).toList();
+  }
+
+  @override
+  Future<void> deleteExpense(String id) async {
+    final db = await databaseHelper.database;
+    await db.delete('expense', where: 'id=?', whereArgs: [id]);
+  }
+
+  @override
+  Future<void> updateExpensee(ExpenseModel expense) async {
+    final db = await databaseHelper.database;
+    await db.update('expense', expense.toJson(),
+        where: 'id=?', whereArgs: [expense.id]);
   }
 }
 

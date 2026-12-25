@@ -15,9 +15,24 @@ class ExpenseNotifier extends Notifier<ExpenseState> {
 
     result.fold(
         ifLeft: (failure) =>
-          state=  state.copyWith(isLoading: false, message: failure.message),
-        ifRight: (data) =>
-          state=  state.copyWith(expenses: data, isLoading: false, message: ""));
+            state = state.copyWith(isLoading: false, message: failure.message),
+        ifRight: (data) => state =
+            state.copyWith(expenses: data, isLoading: false, message: ""));
+  }
+
+  Future<bool> deleteExpense(String id, String customerId) async {
+    final result = await ref.read(deleteExpenseUsecaseProvider)(id);
+    final success = result.fold(
+        ifLeft: (failure) {
+          state = state.copyWith(message: failure.message);
+          return false;
+        },
+        ifRight: (_) => true);
+
+    if (success) {
+      await loadExpense(customerId: customerId);
+    }
+    return success;
   }
 }
 

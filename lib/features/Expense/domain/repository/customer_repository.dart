@@ -20,13 +20,14 @@ abstract class CustomerRepository {
     CustomerEntity customer,
   );
 
-  Future<Either<Failure, void>> deleteCustomer(
-    int id,
-  );
+  Future<Either<Failure, void>> deleteCustomer(List<String> ids);
 
 // Expense related
   Future<Either<Failure, void>> addExpense({required ExpenseEntity expense});
 
   Future<Either<Failure, List<ExpenseEntity>>> getExpenseByCustomerId(
       {required String customerId});
+
+  Future<Either<Failure,void>> deleteExpense(String id);
+  Future<Either<Failure,void>> updateExpensee(ExpenseEntity expense);
 }

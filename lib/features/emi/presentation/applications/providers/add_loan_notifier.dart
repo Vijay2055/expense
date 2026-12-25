@@ -70,6 +70,7 @@ class AddLoanNotifier extends Notifier<AddLoanState> {
 
     final schedule = ref.read(emiCalculationProvider).calculateSchedule(
           principal: principal,
+          startDate: state.startDate,
           annualInterestRate: rate,
           tenureMonths: state.tenureMonths,
         );

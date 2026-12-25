@@ -21,6 +21,7 @@ class GetCurrentMonthEmiUseCase {
         final installmentNumber = loan.installmentNumber ?? 1;
 
         final schedule = emiCalculator.calculateSchedule(
+          startDate: loan.startDate,
           principal: loan.principal,
           annualInterestRate: loan.interestRate,
           tenureMonths: loan.tenureMonths,
